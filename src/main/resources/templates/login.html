@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <title>Ingreso al sistema</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+    <h1>Gestión de Asignaturas</h1>
+
+    <form th:action="@{/login}" method="post">
+        <label>Correo institucional:</label><br>
+        <input type="text" name="username" placeholder="ejemplo@uni.edu"><br><br>
+
+        <label>Contraseña:</label><br>
+        <input type="password" name="password"><br><br>
+
+        <button type="submit">Iniciar sesión</button>
+
+        <div th:if="${param.error}" style="color:red;">Credenciales incorrectas</div>
+        <div th:if="${param.logout}" style="color:green;">Has cerrado sesión correctamente</div>
+    </form>
+</body>
+</html>

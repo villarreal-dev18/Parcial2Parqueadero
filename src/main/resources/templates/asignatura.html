@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" xmlns:sec="http://www.thymeleaf.org/extras/spring-security">
+<head>
+    <meta charset="UTF-8">
+    <title>Gestión de Asignaturas</title>
+    <link rel="stylesheet" href="/css/asignatura.css">
+</head>
+<body>
+<header>
+    <h1>Gestión de Asignaturas</h1>
+    <form th:action="@{/logout}" method="post">
+        <button type="submit" class="logout-btn">Cerrar sesión</button>
+    </form>
+</header>
+
+<main>
+    <!-- Formulario para agregar asignaturas -->
+    <section class="add-section">
+        <h2>Registrar nueva asignatura</h2>
+        <form id="formAsignatura">
+            <div class="form-group">
+                <label>Nombre:</label>
+                <input type="text" name="nombre" placeholder="Ej. Programación Web" required>
+            </div>
+
+            <div class="form-group">
+                <label>Descripción:</label>
+                <textarea name="descripcion" rows="3" placeholder="Breve descripción de la asignatura" required></textarea>
+            </div>
+
+            <div class="form-group">
+                <label>Salón:</label>
+                <input type="text" name="salon" placeholder="Ej. 203" required>
+            </div>
+
+            <div class="form-group horarios">
+                <div>
+                    <label>Horario inicio:</label>
+                    <input type="time" name="horarioInicio" required>
+                </div>
+                <div>
+                    <label>Horario fin:</label>
+                    <input type="time" name="horarioFin" required>
+                </div>
+            </div>
+
+            <div class="form-group">
+                <label>Docente encargado:</label>
+                <input type="text" name="docenteEncargado" placeholder="Nombre completo del docente" required>
+            </div>
+
+            <button type="submit">Agregar asignatura</button>
+        </form>
+    </section>
+
+    <!-- Tabla de asignaturas -->
+    <section class="list-section">
+        <h2>Listado de Asignaturas</h2>
+        <table>
+            <thead>
+            <tr>
+                <th>Nombre</th>
+                <th>Descripción</th>
+                <th>Salón</th>
+                <th>Inicio</th>
+                <th>Fin</th>
+                <th>Docente</th>
+                <th>Acciones</th>
+            </tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+    </section>
+</main>
+
+<script th:inline="javascript">
+    const userRole = /*[[${#authentication.principal.authorities[0].authority}]]*/ "ROLE_ESTUDIANTE";
+</script>
+
+<script>
+    let asignaturas = [];
+
+    document.addEventListener("DOMContentLoaded", cargarAsignaturas);
+
+    // 🔹 Cargar asignaturas existentes
+    async function cargarAsignaturas() {
+        try {
+            const response = await fetch("/api/asignaturas");
+            asignaturas = await response.json();
+
+            const tbody = document.querySelector("tbody");
+            tbody.innerHTML = "";
+
+            asignaturas.forEach(a => {
+                let botones = "";
+
+                if (userRole === "ROLE_RECTOR") {
+                    botones = `
+                        <button class="delete-btn" onclick="eliminarAsignatura(${a.id})">Eliminar</button>
+                        <button class="edit-btn" onclick="editarAsignatura(${a.id})">Editar</button>
+                    `;
+                } else if (userRole === "ROLE_DOCENTE") {
+                    botones = `
+                        <button class="edit-btn" onclick="editarAsignatura(${a.id})">Editar horario</button>
+                    `;
+                } else {
+                    botones = `<span>Sin permisos</span>`;
+                }
+
+                const fila = document.createElement("tr");
+                fila.innerHTML = `
+                    <td>${a.nombre}</td>
+                    <td>${a.descripcion}</td>
+                    <td>${a.salon}</td>
+                    <td>${a.horarioInicio}</td>
+                    <td>${a.horarioFin}</td>
+                    <td>${a.docenteEncargado}</td>
+                    <td>${botones}</td>
+                `;
+                tbody.appendChild(fila);
+            });
+        } catch (error) {
+            console.error("Error al cargar asignaturas:", error);
+        }
+    }
+
+    // 🔹 Eliminar asignatura
+    async function eliminarAsignatura(id) {
+        if (!confirm("¿Deseas eliminar esta asignatura?")) return;
+
+        const response = await fetch(`/api/asignaturas/eliminar/${id}`, { method: "DELETE" });
+        if (response.ok) {
+            alert("Asignatura eliminada correctamente");
+            cargarAsignaturas();
+        } else {
+            alert("Error al eliminar asignatura");
+        }
+    }
+
+    // 🔹 Editar asignatura
+    async function editarAsignatura(id) {
+        const asignatura = asignaturas.find(a => a.id === id);
+
+        if (!asignatura) {
+            alert("No se encontró la asignatura seleccionada.");
+            return;
+        }
+
+        const nombre = prompt("Nuevo nombre:", asignatura.nombre);
+        const descripcion = prompt("Nueva descripción:", asignatura.descripcion);
+        const salon = prompt("Nuevo salón:", asignatura.salon);
+        const horarioInicio = prompt("Nuevo horario de inicio:", asignatura.horarioInicio);
+        const horarioFin = prompt("Nuevo horario de fin:", asignatura.horarioFin);
+        const docenteEncargado = prompt("Nuevo docente encargado:", asignatura.docenteEncargado);
+
+        let data;
+
+        if (userRole === "ROLE_RECTOR") {
+            data = { nombre, descripcion, salon, horarioInicio, horarioFin, docenteEncargado };
+        } else if (userRole === "ROLE_DOCENTE") {
+            data = { horarioInicio, horarioFin };
+        }
+
+        try {
+            const putResponse = await fetch(`/api/asignaturas/actualizar/${id}`, {
+                method: "PUT",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data)
+            });
+
+            if (!putResponse.ok) {
+                const errorText = await putResponse.text();
+                console.error("Error al actualizar:", errorText);
+                throw new Error("Error al actualizar");
+            }
+
+            alert("Asignatura actualizada correctamente");
+            cargarAsignaturas();
+        } catch (error) {
+            console.error("Error:", error);
+            alert("Ocurrió un error al actualizar la asignatura.");
+        }
+    }
+
+    // 🔹 Crear nueva asignatura
+    document.getElementById("formAsignatura").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        const data = Object.fromEntries(new FormData(e.target).entries());
+
+        try {
+            const response = await fetch("/api/asignaturas/crear", {
+                method: "POST",
+                headers: { "Content-Type": "application/json" },
+                body: JSON.stringify(data)
+            });
+
+            if (response.ok) {
+                alert("Asignatura agregada correctamente");
+                e.target.reset();
+                cargarAsignaturas();
+            } else {
+                const err = await response.text();
+                console.error("Error al agregar:", err);
+                alert("Error al agregar asignatura");
+            }
+        } catch (error) {
+            console.error("Error al agregar:", error);
+        }
+    });
+</script>
+</body>
+</html>
